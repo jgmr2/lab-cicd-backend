@@ -1,0 +1,35 @@
+# Ajustado para un laboratorio de un solo nodo con poco disco.
+prometheus:
+  ingress: { enabled: true, hosts: [prometheus.localhost] }
+  prometheusSpec:
+    retention: 2d
+    retentionSize: 1GB
+    # Descubrir ServiceMonitor/PrometheusRule de cualquier namespace, sin etiqueta "release".
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources: { requests: { memory: 400Mi } }
+
+alertmanager:
+  ingress: { enabled: true, hosts: [alertmanager.localhost] }
+  # Para recibir alertas fuera del cluster (Telegram, Discord, email...) define aqui
+  # alertmanager.config.receivers. Por defecto solo se ven en la UI y en Grafana.
+
+grafana:
+  adminPassword: lab-admin   # laboratorio: cambialo si expones el cluster
+  ingress: { enabled: true, hosts: [grafana.localhost] }
+  sidecar:
+    dashboards:
+      searchNamespace: ALL   # carga los ConfigMap con grafana_dashboard=1 de cualquier namespace
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      url: http://loki.monitoring.svc:3100
+      access: proxy
+
+# k3s empaqueta estos componentes de forma distinta: no se pueden scrapear asi.
+kubeControllerManager: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeProxy: { enabled: false }
+kubeEtcd: { enabled: false }

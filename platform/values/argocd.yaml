@@ -1,0 +1,14 @@
+configs:
+  params:
+    server.insecure: true            # TLS lo omitimos en el laboratorio (Traefik sirve HTTP)
+  cm:
+    timeout.reconciliation: 60s      # revisa GitHub cada minuto
+server:
+  ingress:
+    enabled: true
+    hostname: argocd.localhost
+# Metricas de Argo CD para Prometheus (alertas ArgoAppDegraded / ArgoSyncFailed)
+controller:
+  metrics: { enabled: true, serviceMonitor: { enabled: true } }
+dex: { enabled: false }
+notifications: { enabled: false }

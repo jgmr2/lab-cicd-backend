@@ -1,0 +1,41 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: lab-cicd-frontend
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/jgmr2/lab-cicd-frontend.git
+    targetRevision: main
+    path: deploy
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: lab
+  syncPolicy:
+    automated: { prune: true, selfHeal: true }
+    syncOptions: [CreateNamespace=true]
+    retry:
+      limit: 3
+      backoff: { duration: 10s, factor: 2, maxDuration: 2m }
+---
+# Image Updater consulta GHCR cada 2 min. Cuando aparece un tag semver mas alto
+# (lo publica el CI tras pasar unit + integracion + humo) actualiza la Application
+# y Argo CD despliega. Sin intervencion humana.
+apiVersion: argocd-image-updater.argoproj.io/v1alpha1
+kind: ImageUpdater
+metadata:
+  name: lab-cicd-frontend
+  namespace: argocd
+spec:
+  writeBackConfig:
+    method: argocd
+  applicationRefs:
+    - namePattern: lab-cicd-frontend
+      commonUpdateSettings:
+        updateStrategy: semver
+        allowTags: "regexp:^[0-9]+\\.[0-9]+\\.[0-9]+$"
+        ignoreTags: []        # platform/rollback.sh añade aqui las versiones vetadas
+      images:
+        - alias: frontend
+          imageName: ghcr.io/jgmr2/lab-cicd-frontend:1.0.0

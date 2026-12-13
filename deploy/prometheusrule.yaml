@@ -1,0 +1,52 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: lab-cicd-alerts
+spec:
+  groups:
+    - name: lab-cicd
+      rules:
+        - alert: BackendDown
+          expr: sum(up{namespace="lab", service="lab-cicd-backend"}) == 0 or absent(up{namespace="lab", service="lab-cicd-backend"})
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: "El backend no responde a Prometheus"
+        - alert: BackendHighErrorRate
+          expr: |
+            sum(rate(http_requests_received_total{namespace="lab", code=~"5.."}[5m]))
+              / clamp_min(sum(rate(http_requests_received_total{namespace="lab"}[5m])), 0.001) > 0.05
+          for: 2m
+          labels: { severity: warning }
+          annotations:
+            summary: "Mas del 5% de las peticiones al backend devuelven 5xx"
+        - alert: BackendHighLatencyP95
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{namespace="lab"}[5m]))) > 0.5
+          for: 5m
+          labels: { severity: warning }
+          annotations:
+            summary: "La latencia p95 del backend supera 500 ms"
+        - alert: LabPodCrashLooping
+          expr: increase(kube_pod_container_status_restarts_total{namespace="lab"}[10m]) > 2
+          labels: { severity: warning }
+          annotations:
+            summary: "El pod {{ $labels.pod }} se reinicia en bucle"
+        - alert: FrontendUnavailable
+          expr: kube_deployment_status_replicas_available{namespace="lab", deployment="lab-cicd-frontend"} < 1
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: "El frontend no tiene replicas disponibles"
+        - alert: ArgoAppDegraded
+          expr: argocd_app_info{name=~"lab-cicd-.*", health_status!~"Healthy|Progressing"} == 1
+          for: 3m
+          labels: { severity: critical }
+          annotations:
+            summary: "La app {{ $labels.name }} esta {{ $labels.health_status }} en Argo CD"
+        - alert: ArgoSyncFailed
+          expr: argocd_app_info{name=~"lab-cicd-.*", sync_status="OutOfSync"} == 1
+          for: 10m
+          labels: { severity: warning }
+          annotations:
+            summary: "La app {{ $labels.name }} lleva 10 min OutOfSync (smoke test fallido?)"

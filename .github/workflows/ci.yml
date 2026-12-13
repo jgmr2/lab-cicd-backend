@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "platform/**", "deploy/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/lab-cicd-backend
+
+jobs:
+  unit:
+    name: Pruebas unitarias
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - run: dotnet test tests/Api.UnitTests --logger "console;verbosity=normal"
+
+  integration:
+    name: Pruebas de integracion
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: "10.0.x" }
+      - run: dotnet test tests/Api.IntegrationTests --logger "console;verbosity=normal"
+
+  build-smoke-publish:
+    name: Imagen + pruebas de humo + publicacion
+    needs: [unit, integration]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Calcular version (semver)
+        id: v
+        run: echo "version=1.0.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Construir imagen
+        run: |
+          docker build \
+            --build-arg APP_VERSION=${{ steps.v.outputs.version }} \
+            --label org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }} \
+            --label org.opencontainers.image.version=${{ steps.v.outputs.version }} \
+            -t $IMAGE:${{ steps.v.outputs.version }} \
+            -t $IMAGE:sha-${GITHUB_SHA::7} \
+            -t $IMAGE:latest .
+
+      - name: Pruebas de humo contra el contenedor
+        run: |
+          docker run -d --name smoke -p 8080:8080 $IMAGE:${{ steps.v.outputs.version }}
+          sh deploy/smoke.sh http://localhost:8080 || { docker logs smoke; exit 1; }
+
+      - name: Publicar en GHCR
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+          docker push $IMAGE:${{ steps.v.outputs.version }}
+          docker push $IMAGE:sha-${GITHUB_SHA::7}
+          docker push $IMAGE:latest
+          echo "### Publicada $IMAGE:${{ steps.v.outputs.version }}" >> "$GITHUB_STEP_SUMMARY"

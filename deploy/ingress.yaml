@@ -1,0 +1,13 @@
+# Traefik (incluido en k3s): http://localhost/api/* -> backend. /metrics y /healthz no se exponen.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: lab-cicd-backend
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service: { name: lab-cicd-backend, port: { name: http } }

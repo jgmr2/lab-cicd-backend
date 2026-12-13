@@ -1,0 +1,8 @@
+config:
+  # Los paquetes de GHCR son publicos: no hacen falta credenciales.
+  registries:
+    - name: GitHub Container Registry
+      prefix: ghcr.io
+      api_url: https://ghcr.io
+      default: true
+  log.level: info

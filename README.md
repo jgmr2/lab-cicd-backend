@@ -47,8 +47,8 @@ Sin `REDIS_TEST_CONNECTION`, las pruebas de Redis aparecen como *omitidas*.
 
 ## Montar el laboratorio (todo en Docker)
 
-> Requisitos: Docker Desktop (Windows/macOS) o Docker Engine (Linux) con **≥ 6 GB de RAM** asignados,
-> ~6 GB de disco y los puertos 80, 443 y 6443 libres.
+> Requisitos: Docker Desktop (Windows/macOS) o Docker Engine (Linux) con **≥ 6 GB de RAM** asignados (usa ~4.7 GB),
+> **~15 GB de disco** (≈7 GB el cluster, ≈2.5 GB imágenes de pruebas/herramientas, hasta 3 GB de métricas y logs) y los puertos 80, 443 y 6443 libres.
 
 ```bash
 # 1. k3s en un contenedor (Traefik escucha en http://localhost)

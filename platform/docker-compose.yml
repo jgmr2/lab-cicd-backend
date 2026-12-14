@@ -1,0 +1,52 @@
+# Laboratorio completo en Docker (Windows/macOS/Linux con Docker Desktop o Docker Engine):
+#   k3s    servidor Kubernetes de un nodo dentro de un contenedor (Traefik en :80)
+#   tools  contenedor con kubectl, helm y python para los scripts de platform/
+#
+#   docker compose -f platform/docker-compose.yml up -d k3s
+#   docker compose -f platform/docker-compose.yml run --rm tools bash platform/bootstrap.sh
+#   docker compose -f platform/docker-compose.yml run --rm tools          # shell con kubectl/helm
+name: lab-cicd
+
+services:
+  k3s:
+    image: rancher/k3s:${K3S_VERSION:-v1.37.3-k3s1}
+    command:
+      - server
+      - --disable=metrics-server
+      - --tls-san=k3s             # para conectar desde el contenedor tools
+      - --tls-san=127.0.0.1       # para conectar desde el host (kubeconfig en platform/.kube)
+    privileged: true              # k3s necesita gestionar cgroups, iptables y montajes
+    restart: unless-stopped
+    tmpfs: [/run, /var/run]
+    ulimits:
+      nproc: 65535
+      nofile: { soft: 65535, hard: 65535 }
+    environment:
+      K3S_KUBECONFIG_OUTPUT: /output/kubeconfig.yaml
+      K3S_KUBECONFIG_MODE: "644"
+    volumes:
+      - k3s-data:/var/lib/rancher/k3s   # el cluster sobrevive a reinicios del contenedor
+      - ./.kube:/output                 # kubeconfig para el host (ignorado por git)
+    ports:
+      - "80:80"        # Traefik: app, argocd/grafana/prometheus/alertmanager.localhost
+      - "443:443"
+      - "6443:6443"    # API de Kubernetes
+    healthcheck:
+      test: ["CMD", "kubectl", "get", "--raw", "/readyz"]
+      interval: 5s
+      retries: 60
+
+  tools:
+    build: ./toolbox
+    profiles: [tools]                 # solo con "run", no con "up"
+    depends_on:
+      k3s: { condition: service_healthy }
+    volumes:
+      - ./.kube:/kube:ro
+      - ..:/lab
+    working_dir: /lab
+    stdin_open: true
+    tty: true
+
+volumes:
+  k3s-data: {}

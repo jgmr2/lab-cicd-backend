@@ -5,6 +5,7 @@ labels:
   - pairs:
       app.kubernetes.io/part-of: lab-cicd
 resources:
+  - redis.yaml
   - deployment.yaml
   - service.yaml
   - ingress.yaml

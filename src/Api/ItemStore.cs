@@ -6,8 +6,21 @@ public record Item(int Id, string Name, bool Done);
 
 public record CreateItem(string? Name);
 
-/// <summary>Almacen en memoria, thread-safe. Suficiente para el laboratorio.</summary>
-public class ItemStore
+/// <summary>Almacen de tareas. En el cluster se usa Redis (compartido entre replicas).</summary>
+public interface IItemStore
+{
+    IReadOnlyList<Item> GetAll();
+    Item? Get(int id);
+    Item Add(string? name);
+    Item? Toggle(int id);
+    bool Remove(int id);
+}
+
+/// <summary>
+/// Almacen en memoria, thread-safe. Se usa en pruebas y en local (sin REDIS_CONNECTION).
+/// No sirve con varias replicas: cada pod tendria sus propios datos.
+/// </summary>
+public class ItemStore : IItemStore
 {
     public const int MaxNameLength = 100;
 

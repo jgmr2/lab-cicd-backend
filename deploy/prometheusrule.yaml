@@ -44,9 +44,22 @@ spec:
           labels: { severity: critical }
           annotations:
             summary: "La app {{ $labels.name }} esta {{ $labels.health_status }} en Argo CD"
+        # Un hook PostSync fallido (humo) deja la app "Synced" pero la operacion en Failed:
+        # por eso se mira el contador de syncs fallidos y no sync_status.
         - alert: ArgoSyncFailed
+          expr: sum by (name) (increase(argocd_app_sync_total{name=~"lab-cicd-.*", phase=~"Error|Failed"}[15m])) > 0
+          labels: { severity: warning }
+          annotations:
+            summary: "El sync de {{ $labels.name }} fallo (smoke test PostSync?). Ver platform/rollback.sh"
+        - alert: ArgoAppOutOfSync
           expr: argocd_app_info{name=~"lab-cicd-.*", sync_status="OutOfSync"} == 1
           for: 10m
           labels: { severity: warning }
           annotations:
-            summary: "La app {{ $labels.name }} lleva 10 min OutOfSync (smoke test fallido?)"
+            summary: "La app {{ $labels.name }} lleva 10 min OutOfSync"
+        - alert: RedisDown
+          expr: kube_deployment_status_replicas_available{namespace="lab", deployment="lab-cicd-redis"} < 1
+          for: 1m
+          labels: { severity: critical }
+          annotations:
+            summary: "Redis no esta disponible: el backend sale del balanceo (readyz falla)"

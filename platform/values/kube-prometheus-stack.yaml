@@ -33,3 +33,8 @@ kubeControllerManager: { enabled: false }
 kubeScheduler: { enabled: false }
 kubeProxy: { enabled: false }
 kubeEtcd: { enabled: false }
+
+# k3s dentro de Docker: "/" del nodo no es un montaje compartido y node-exporter
+# no arrancaria con el hostRootFs montado. Sin el, las metricas de CPU/memoria siguen funcionando.
+prometheus-node-exporter:
+  hostRootFsMount: { enabled: false }

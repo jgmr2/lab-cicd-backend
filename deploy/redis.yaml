@@ -1,0 +1,41 @@
+# Redis compartido por todas las replicas del backend (balanceo de carga sin perder datos).
+# Laboratorio: sin persistencia; si el pod de Redis se reinicia, las tareas se pierden.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lab-cicd-redis
+  labels: { app.kubernetes.io/name: lab-cicd-redis }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: lab-cicd-redis }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: lab-cicd-redis }
+    spec:
+      containers:
+        - name: redis
+          image: redis:7-alpine
+          args: ["--save", "", "--appendonly", "no"]
+          ports:
+            - { name: redis, containerPort: 6379 }
+          readinessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsUser: 999
+            runAsNonRoot: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lab-cicd-redis
+  labels: { app.kubernetes.io/name: lab-cicd-redis }
+spec:
+  selector: { app.kubernetes.io/name: lab-cicd-redis }
+  ports:
+    - { name: redis, port: 6379, targetPort: redis }

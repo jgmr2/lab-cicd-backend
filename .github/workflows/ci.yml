@@ -27,6 +27,13 @@ jobs:
   integration:
     name: Pruebas de integracion
     runs-on: ubuntu-latest
+    services:
+      redis:                       # Redis real para RedisItemStoreTests
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
+    env:
+      REDIS_TEST_CONNECTION: localhost:6379
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -54,9 +61,12 @@ jobs:
             -t $IMAGE:sha-${GITHUB_SHA::7} \
             -t $IMAGE:latest .
 
-      - name: Pruebas de humo contra el contenedor
+      - name: Pruebas de humo contra el contenedor (con Redis, como en el cluster)
         run: |
-          docker run -d --name smoke -p 8080:8080 $IMAGE:${{ steps.v.outputs.version }}
+          docker network create smoke
+          docker run -d --name redis --network smoke redis:7-alpine
+          docker run -d --name smoke --network smoke -p 8080:8080 \
+            -e REDIS_CONNECTION=redis:6379 $IMAGE:${{ steps.v.outputs.version }}
           sh deploy/smoke.sh http://localhost:8080 || { docker logs smoke; exit 1; }
 
       - name: Publicar en GHCR

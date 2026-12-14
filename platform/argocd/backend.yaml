@@ -38,4 +38,4 @@ spec:
         ignoreTags: []        # platform/rollback.sh añade aqui las versiones vetadas
       images:
         - alias: backend
-          imageName: ghcr.io/jgmr2/lab-cicd-backend:1.0.0
+          imageName: ghcr.io/jgmr2/lab-cicd-backend:1.x   # restriccion semver (cualquier 1.y.z); una version exacta lo dejaria fijo

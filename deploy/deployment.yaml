@@ -4,6 +4,7 @@ metadata:
   name: lab-cicd-backend
   labels: { app.kubernetes.io/name: lab-cicd-backend }
 spec:
+  # Varias replicas detras del Service: el estado vive en Redis, no en el pod.
   replicas: 2
   revisionHistoryLimit: 5
   selector:
@@ -20,10 +21,10 @@ spec:
           image: ghcr.io/jgmr2/lab-cicd-backend
           ports:
             - { name: http, containerPort: 8080 }
-          readinessProbe:
-            httpGet: { path: /healthz, port: http }
+          readinessProbe:               # proceso + Redis: si falla, sale del balanceo
+            httpGet: { path: /readyz, port: http }
             periodSeconds: 5
-          livenessProbe:
+          livenessProbe:                # solo el proceso: no reinicia el pod si cae Redis
             httpGet: { path: /healthz, port: http }
             initialDelaySeconds: 10
             periodSeconds: 10
@@ -35,3 +36,9 @@ spec:
             readOnlyRootFilesystem: true
           env:
             - { name: DOTNET_gcServer, value: "0" }
+            - { name: REDIS_CONNECTION, value: "lab-cicd-redis:6379" }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }   # .NET necesita /tmp con el root de solo lectura
+      volumes:
+        - name: tmp
+          emptyDir: {}

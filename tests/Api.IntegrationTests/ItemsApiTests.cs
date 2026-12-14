@@ -23,10 +23,21 @@ public class ItemsApiTests(WebApplicationFactory<Program> factory)
     }
 
     [Fact]
-    public async Task Version_endpoint_responds()
+    public async Task Readyz_returns_healthy_without_redis()
     {
-        var body = await _client.GetFromJsonAsync<Dictionary<string, string>>("/api/version");
+        var res = await _client.GetAsync("/readyz");
+        res.EnsureSuccessStatusCode();
+        Assert.Equal("Healthy", await res.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task Version_endpoint_reports_version_and_pod()
+    {
+        var res = await _client.GetAsync("/api/version");
+        var body = await res.Content.ReadFromJsonAsync<Dictionary<string, string>>();
         Assert.False(string.IsNullOrEmpty(body!["version"]));
+        Assert.Equal(Environment.MachineName, body["pod"]);
+        Assert.Equal(Environment.MachineName, res.Headers.GetValues("X-Served-By").Single());
     }
 
     [Fact]
